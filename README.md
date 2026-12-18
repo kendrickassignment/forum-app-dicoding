@@ -21,7 +21,9 @@ CI berjalan pada pull request ke main, dengan PostgreSQL 16 sementara. Semua fil
 
 Railway menjalankan Dockerfile dan menangani HTTPS publik. NGINX menerima trafik di PORT, lalu meneruskannya ke Express di 127.0.0.1:5000. Service forum-api memerlukan FORUM_DATABASE_URL yang mengacu ke DATABASE_URL PostgreSQL, ACCESS_TOKEN_KEY dan REFRESH_TOKEN_KEY yang dihasilkan secara independen. Gunakan PORT=10000 untuk target domain. Skrip deploy/start.sh menguji konfigurasi dan menjalankan migrasi sebelum menerima trafik.
 
-Push ke main menjalankan tes, lint dan verifikasi container. CD memakai Actions secret RAILWAY_TOKEN (token environment), variable FORUM_URL tanpa garis miring akhir dan RAILWAY_ENVIRONMENT. Hanya service forum-api yang dituju. Workflow memeriksa respons HTTPS /health dan header X-Forum-Revision agar rilis sebelumnya tidak dianggap berhasil. Jangan simpan token di repo.
+Push ke main menjalankan tes, lint dan verifikasi container di GitHub Actions. Jika seluruh pemeriksaan lulus, job deploy memperbarui branch production secara fast-forward menggunakan GITHUB_TOKEN. Railway memantau branch production melalui integrasi GitHub di service forum-api, environment forum. Jangan push ke production secara manual. GitHub Actions memeriksa /health melalui HTTPS dan mencocokkan X-Forum-Revision dengan SHA yang diuji. Atur variable repository FORUM_URL ke URL Railway tanpa garis miring akhir. Batasi environment GitHub production ke main.
+
+API publik tersedia di https://forum-api-forum.up.railway.app. Pemeriksaan kesiapan tersedia di https://forum-api-forum.up.railway.app/health. Layanan gratis dapat tidur saat tidak digunakan dan berhenti saat kuota habis.
 
 ## Alternatif VPS manual (tanpa workflow Render)
 

@@ -2,7 +2,7 @@
 set -euo pipefail
 : "${FORUM_DATABASE_URL:?}" "${ACCESS_TOKEN_KEY:?}" "${REFRESH_TOKEN_KEY:?}"
 port=${PORT:-10000}
-revision=$(cat revision)
+revision=${RAILWAY_GIT_COMMIT_SHA:-$(tr -d '\r\n' < revision)}
 [[ $port =~ ^[0-9]{1,5}$ && $revision =~ ^([a-f0-9]{40}|local)$ ]]
 sed -e "s/__PORT__/$port/g" -e "s/__REVISION__/$revision/g" nginx.conf >/tmp/forum.conf
 nginx -t -c /tmp/forum.conf

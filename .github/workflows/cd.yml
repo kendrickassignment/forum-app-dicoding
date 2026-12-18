@@ -14,29 +14,20 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
     environment: production
     env:
       URL: ${{ vars.FORUM_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-      - name: Install verified Railway CLI
+          fetch-depth: 0
+      - name: Publish tested commit to the Railway deployment branch
         run: |
           set -euo pipefail
-          curl -fsSL https://github.com/railwayapp/cli/releases/download/v5.90.8/railway-v5.90.8-x86_64-unknown-linux-gnu.tar.gz -o /tmp/railway.tar.gz
-          echo '5130996a1ca6220306a2f0bfad390655314a520e245b38911b28d1c5c405f552  /tmp/railway.tar.gz' | sha256sum -c -
-          tar -xzf /tmp/railway.tar.gz -C "$RUNNER_TEMP" railway
-      - name: Deploy tested source to Railway
-        env:
-          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          TARGET: ${{ vars.RAILWAY_ENVIRONMENT }}
-        run: |
-          set -euo pipefail
-          : "${RAILWAY_TOKEN:?}" "${TARGET:?}"
           [[ "$URL" =~ ^https://[a-z0-9-]+\.up\.railway\.app$ ]]
-          echo "$GITHUB_SHA" > deploy/revision
-          "$RUNNER_TEMP/railway" up --service forum-api --environment "$TARGET" --detach
+          git push origin "$GITHUB_SHA:refs/heads/production"
       - name: Verify HTTPS response from this exact revision
         run: |
           set -euo pipefail
