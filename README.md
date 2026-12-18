@@ -17,7 +17,15 @@ npm run lint
 
 CI berjalan pada pull request ke main, dengan PostgreSQL 16 sementara. Semua file aplikasi di src termasuk startup diuji. Ambang statement, branch, function dan line adalah 100%. Pengujian HTTP mencakup thread, komentar, balasan, like dua pengguna, relasi yang salah dan batas per IP.
 
-## Menyiapkan server sebelum merge
+## Deployment Render Free
+
+Hubungkan repo ke Render sebagai Blueprint memakai render.yaml. Gunakan branch production untuk layanan, region Singapore dan paket Free untuk web serta PostgreSQL. Pastikan biaya nol sebelum menyetujui. Database tidak mengizinkan akses eksternal. Render mengisi FORUM_DATABASE_URL melalui jaringan internal dan menghasilkan dua kunci JWT. TLS ditangani di edge Render. Container menjalankan migrasi, Express di loopback dan NGINX pada PORT publik.
+
+Untuk inisialisasi, buat production dari commit fitur yang sudah lulus CI. Pastikan merge ke main **mempertahankan riwayat commit tersebut** (merge commit biasa). Tambahkan URL HTTPS aktual layanan tanpa garis miring akhir sebagai variable Actions FORUM_URL. Setelah push ke main, CD menjalankan CI lagi, memperbarui production secara fast-forward lalu mengecek /health dan header X-Forum-Revision melalui HTTPS. Jangan push langsung ke production setelah inisialisasi.
+
+Render Free dapat tidur setelah 15 menit idle. Database Render gratis kedaluwarsa 30 hari setelah dibuat. Periksa tanggal kedaluwarsa sebelum pengiriman.
+
+## Alternatif VPS manual (tanpa workflow Render)
 
 Contoh berikut memakai satu VPS Linux dengan systemd, SSH port 22, PostgreSQL lokal, NGINX langsung menghadap internet dan satu proses Node. Sesuaikan path biner bila berbeda. Arahkan DNS domain ke IP VPS. Buka 80 dan 443, batasi SSH sesuai kebutuhan runner, dan jangan publikasikan 5000 atau 5432.
 
@@ -40,20 +48,19 @@ sudo visudo -f /etc/sudoers.d/forum-api
 # forum ALL=(root) NOPASSWD: /usr/bin/systemctl restart forum-api
 ```
 
-3. Dengan virtual host HTTP awal yang melayani /var/www/html, terbitkan sertifikat. Gunakan domain aktual tanpa skema. nginx.conf adalah potongan konfigurasi di dalam konteks http.
+3. Dengan virtual host HTTP awal yang melayani /var/www/html, terbitkan sertifikat. Gunakan domain aktual tanpa skema. deploy/nginx-vps.conf adalah potongan konfigurasi di dalam konteks http.
 
 ```sh
 DOMAIN=api.example.com
 sudo certbot certonly --webroot -w /var/www/html -d "$DOMAIN"
-sed "s/FORUM_DOMAIN/$DOMAIN/g" nginx.conf | sudo tee /etc/nginx/conf.d/forum.conf >/dev/null
+sed "s/FORUM_DOMAIN/$DOMAIN/g" deploy/nginx-vps.conf | sudo tee /etc/nginx/conf.d/forum.conf >/dev/null
 sudo nginx -t && sudo systemctl reload nginx
 sudo certbot renew --dry-run
 ```
 
 Aktifkan timer pembaruan Certbot dan reload NGINX setelah sertifikat diperbarui. NGINX mengalihkan HTTP ke HTTPS, menimpa X-Forwarded-For dan menerapkan 90r/m per IP. Express hanya memercayai proxy loopback dan menghitung 90 permintaan dalam 60 detik untuk seluruh kelompok /threads. Kuota aplikasi tersimpan per proses dan direset saat restart. Jika beralih ke banyak proses, gunakan penyimpanan kuota bersama.
 
-4. Pada GitHub Settings → Environments → production, batasi deployment ke main. Isi variables DEPLOY_HOST (host SSH), DEPLOY_USER (forum), FORUM_DOMAIN (nama DNS saja). Isi secrets DEPLOY_SSH_KEY (private key deployment) dan DEPLOY_KNOWN_HOSTS (baris known_hosts untuk DEPLOY_HOST dengan fingerprint yang sudah dicocokkan melalui konsol VPS).
-5. Setelah CI hijau dan server siap, merge PR ke main. Workflow CD memanggil CI, mengirim arsip commit melalui SSH, menginstal dependensi, menjalankan migrasi, mengganti symlink, restart service dan memeriksa HTTPS publik. Jika pemeriksaan lokal gagal, skrip mencoba mengaktifkan rilis sebelumnya. Migrasi database tidak dibatalkan otomatis. Cadangkan database sebelum perubahan skema. Perbarui konfigurasi NGINX, unit systemd dan skrip server secara terpisah saat berkas tersebut berubah.
+Untuk VPS manual, kirim arsip git ke deploy/deploy.sh melalui SSH. Workflow CD proyek ini khusus Render.
 
 ## Sebelum submission
 

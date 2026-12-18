@@ -13,30 +13,31 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    permissions:
+      contents: write
     environment: production
     env:
-      HOST: ${{ vars.DEPLOY_HOST }}
-      USERNAME: ${{ vars.DEPLOY_USER }}
-      DOMAIN: ${{ vars.FORUM_DOMAIN }}
+      URL: ${{ vars.FORUM_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
-      - name: Deploy tested revision over SSH
-        env:
-          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          fetch-depth: 0
+      - name: Publish tested commit to the Render deployment branch
         run: |
           set -euo pipefail
-          : "${HOST:?}" "${USERNAME:?}" "${DOMAIN:?}" "${KEY:?}" "${KNOWN_HOSTS:?}"
-          umask 077
-          mkdir -p ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/forum
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          trap 'rm -f ~/.ssh/forum' EXIT
-          git archive "$GITHUB_SHA" | ssh -i ~/.ssh/forum -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$USERNAME@$HOST" \
-            "bash /srv/forum/deploy.sh $GITHUB_SHA"
-      - name: Check public HTTPS
-        run: curl -fsS --max-time 15 "https://$DOMAIN/health" | jq -e '.status == "success"'
+          [[ "$URL" =~ ^https://[a-z0-9-]+\.onrender\.com$ ]]
+          git push origin "$GITHUB_SHA:refs/heads/production"
+      - name: Verify HTTPS response from this exact revision
+        run: |
+          set -euo pipefail
+          for attempt in {1..75}; do
+            if curl -fsS --max-time 15 -D headers -o response "$URL/health?revision=$GITHUB_SHA" &&
+              tr -d '\r' <headers | grep -iqx "x-forum-revision: $GITHUB_SHA" &&
+              jq -e '.status == "success"' response; then
+              echo "Verified $URL at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1

@@ -8,6 +8,7 @@ const config = {
     port: Number(process.env.PORT || 5000),
   },
   database: {
+    connectionString: process.env.FORUM_DATABASE_URL,
     host: process.env.PGHOST,
     port: process.env.PGPORT,
     user: process.env.PGUSER,

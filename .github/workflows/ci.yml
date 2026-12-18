@@ -41,3 +41,15 @@ jobs:
         run: npm run test:coverage
       - run: npm run lint
       - run: bash -n deploy/deploy.sh
+      - name: Test Docker startup, migrations and the NGINX proxy
+        run: |
+          set -euo pipefail
+          docker build -t forum-ci .
+          docker run -d --network host --name forum-ci \
+            -e ACCESS_TOKEN_KEY -e REFRESH_TOKEN_KEY \
+            -e FORUM_DATABASE_URL="$DATABASE_URL" -e RENDER_GIT_COMMIT="$GITHUB_SHA" forum-ci
+          trap 'docker logs forum-ci; docker rm -f forum-ci' EXIT
+          base=http://127.0.0.1:10000
+          curl -fsS --retry 15 --retry-delay 2 --retry-connrefused -D headers "$base/health" | jq -e '.status == "success"'
+          grep -iq "x-forum-revision: $GITHUB_SHA" headers
+          curl -fsS -H 'Content-Type: application/json' -d '{"username":"containeruser","password":"test-only","fullname":"CI User"}' "$base/users" | jq -e '.status == "success"'

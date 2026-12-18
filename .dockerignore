@@ -1,0 +1,11 @@
+*
+!src/
+!src/**
+src/**/_test/
+!migrations/
+!migrations/**
+!deploy/
+deploy/*
+!deploy/render.sh
+!nginx.conf
+!package*.json
