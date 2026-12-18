@@ -19,7 +19,9 @@ CI berjalan pada pull request ke main, dengan PostgreSQL 16 sementara. Semua fil
 
 ## Deployment Render Free
 
-Hubungkan repo ke Render sebagai Blueprint memakai render.yaml. Gunakan branch production untuk layanan, region Singapore dan paket Free untuk web serta PostgreSQL. Pastikan biaya nol sebelum menyetujui. Database tidak mengizinkan akses eksternal. Render mengisi FORUM_DATABASE_URL melalui jaringan internal dan menghasilkan dua kunci JWT. TLS ditangani di edge Render. Container menjalankan migrasi, Express di loopback dan NGINX pada PORT publik.
+Untuk layanan **Public Git Repository**, pilih Docker, region Singapore, branch production dan paket Free. Masukkan FORUM_DATABASE_URL dari koneksi langsung PostgreSQL Neon dengan TLS, lalu gunakan Generate untuk ACCESS_TOKEN_KEY dan REFRESH_TOKEN_KEY secara terpisah. Masukkan URL Deploy Hook Render sebagai secret Actions RENDER_DEPLOY_HOOK. Jangan masukkan URL hook ke file Git. Atur health check ke /health.
+
+Alternatif jika akun mendukung Blueprint tanpa biaya, hubungkan repo ke Render sebagai Blueprint memakai render.yaml. Gunakan branch production untuk layanan, region Singapore dan paket Free untuk web serta PostgreSQL. Pastikan biaya nol sebelum menyetujui. Database tidak mengizinkan akses eksternal. Render mengisi FORUM_DATABASE_URL melalui jaringan internal dan menghasilkan dua kunci JWT. TLS ditangani di edge Render. Container menjalankan migrasi, Express di loopback dan NGINX pada PORT publik.
 
 Untuk inisialisasi, buat production dari commit fitur yang sudah lulus CI. Pastikan merge ke main **mempertahankan riwayat commit tersebut** (merge commit biasa). Tambahkan URL HTTPS aktual layanan tanpa garis miring akhir sebagai variable Actions FORUM_URL. Setelah push ke main, CD menjalankan CI lagi, memperbarui production secara fast-forward lalu mengecek /health dan header X-Forum-Revision melalui HTTPS. Jangan push langsung ke production setelah inisialisasi.
 

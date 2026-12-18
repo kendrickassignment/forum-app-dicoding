@@ -28,6 +28,15 @@ jobs:
           set -euo pipefail
           [[ "$URL" =~ ^https://[a-z0-9-]+\.onrender\.com$ ]]
           git push origin "$GITHUB_SHA:refs/heads/production"
+      - name: Trigger Render when using a public Git URL
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$HOOK" ]]; then
+            [[ "$HOOK" == https://api.render.com/deploy/* ]]
+            curl --fail --silent --max-time 30 --output /dev/null -X POST "$HOOK&ref=$GITHUB_SHA"
+          fi
       - name: Verify HTTPS response from this exact revision
         run: |
           set -euo pipefail
