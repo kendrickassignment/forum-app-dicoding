@@ -14,29 +14,29 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
-      contents: write
     environment: production
     env:
       URL: ${{ vars.FORUM_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-      - name: Publish tested commit to the Render deployment branch
+          persist-credentials: false
+      - name: Install verified Railway CLI
         run: |
           set -euo pipefail
-          [[ "$URL" =~ ^https://[a-z0-9-]+\.onrender\.com$ ]]
-          git push origin "$GITHUB_SHA:refs/heads/production"
-      - name: Trigger Render when using a public Git URL
+          curl -fsSL https://github.com/railwayapp/cli/releases/download/v5.90.8/railway-v5.90.8-x86_64-unknown-linux-gnu.tar.gz -o /tmp/railway.tar.gz
+          echo '5130996a1ca6220306a2f0bfad390655314a520e245b38911b28d1c5c405f552  /tmp/railway.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/railway.tar.gz -C "$RUNNER_TEMP" railway
+      - name: Deploy tested source to Railway
         env:
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          TARGET: ${{ vars.RAILWAY_ENVIRONMENT }}
         run: |
           set -euo pipefail
-          if [[ -n "$HOOK" ]]; then
-            [[ "$HOOK" == https://api.render.com/deploy/* ]]
-            curl --fail --silent --max-time 30 --output /dev/null -X POST "$HOOK&ref=$GITHUB_SHA"
-          fi
+          : "${RAILWAY_TOKEN:?}" "${TARGET:?}"
+          [[ "$URL" =~ ^https://[a-z0-9-]+\.up\.railway\.app$ ]]
+          echo "$GITHUB_SHA" > deploy/revision
+          "$RUNNER_TEMP/railway" up --service forum-api --environment "$TARGET" --detach
       - name: Verify HTTPS response from this exact revision
         run: |
           set -euo pipefail

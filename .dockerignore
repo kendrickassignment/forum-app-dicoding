@@ -6,6 +6,7 @@ src/**/_test/
 !migrations/**
 !deploy/
 deploy/*
-!deploy/render.sh
+!deploy/start.sh
+!deploy/revision
 !nginx.conf
 !package*.json

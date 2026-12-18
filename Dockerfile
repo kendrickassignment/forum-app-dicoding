@@ -6,8 +6,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --include=dev --no-audit --no-fund
 COPY src/ src/
 COPY migrations/ migrations/
-COPY nginx.conf deploy/render.sh ./
+COPY nginx.conf deploy/start.sh deploy/revision ./
 ENV NODE_ENV=production
 USER node
 EXPOSE 10000
-ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/bin/bash", "render.sh"]
+ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/bin/bash", "start.sh"]

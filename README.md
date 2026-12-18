@@ -17,15 +17,11 @@ npm run lint
 
 CI berjalan pada pull request ke main, dengan PostgreSQL 16 sementara. Semua file aplikasi di src termasuk startup diuji. Ambang statement, branch, function dan line adalah 100%. Pengujian HTTP mencakup thread, komentar, balasan, like dua pengguna, relasi yang salah dan batas per IP.
 
-## Deployment Render Free
+## Deployment Railway Free
 
-Untuk layanan **Public Git Repository**, pilih Docker, region Singapore, branch production dan paket Free. Masukkan FORUM_DATABASE_URL dari koneksi langsung PostgreSQL Neon dengan TLS, lalu gunakan Generate untuk ACCESS_TOKEN_KEY dan REFRESH_TOKEN_KEY secara terpisah. Masukkan URL Deploy Hook Render sebagai secret Actions RENDER_DEPLOY_HOOK. Jangan masukkan URL hook ke file Git. Atur health check ke /health.
+Railway menjalankan Dockerfile dan menangani HTTPS publik. NGINX menerima trafik di PORT, lalu meneruskannya ke Express di 127.0.0.1:5000. Service forum-api memerlukan FORUM_DATABASE_URL yang mengacu ke DATABASE_URL PostgreSQL, ACCESS_TOKEN_KEY dan REFRESH_TOKEN_KEY yang dihasilkan secara independen. Gunakan PORT=10000 untuk target domain. Skrip deploy/start.sh menguji konfigurasi dan menjalankan migrasi sebelum menerima trafik.
 
-Alternatif jika akun mendukung Blueprint tanpa biaya, hubungkan repo ke Render sebagai Blueprint memakai render.yaml. Gunakan branch production untuk layanan, region Singapore dan paket Free untuk web serta PostgreSQL. Pastikan biaya nol sebelum menyetujui. Database tidak mengizinkan akses eksternal. Render mengisi FORUM_DATABASE_URL melalui jaringan internal dan menghasilkan dua kunci JWT. TLS ditangani di edge Render. Container menjalankan migrasi, Express di loopback dan NGINX pada PORT publik.
-
-Untuk inisialisasi, buat production dari commit fitur yang sudah lulus CI. Pastikan merge ke main **mempertahankan riwayat commit tersebut** (merge commit biasa). Tambahkan URL HTTPS aktual layanan tanpa garis miring akhir sebagai variable Actions FORUM_URL. Setelah push ke main, CD menjalankan CI lagi, memperbarui production secara fast-forward lalu mengecek /health dan header X-Forum-Revision melalui HTTPS. Jangan push langsung ke production setelah inisialisasi.
-
-Render Free dapat tidur setelah 15 menit idle. Database Render gratis kedaluwarsa 30 hari setelah dibuat. Periksa tanggal kedaluwarsa sebelum pengiriman.
+Push ke main menjalankan tes, lint dan verifikasi container. CD memakai Actions secret RAILWAY_TOKEN (token environment), variable FORUM_URL tanpa garis miring akhir dan RAILWAY_ENVIRONMENT. Hanya service forum-api yang dituju. Workflow memeriksa respons HTTPS /health dan header X-Forum-Revision agar rilis sebelumnya tidak dianggap berhasil. Jangan simpan token di repo.
 
 ## Alternatif VPS manual (tanpa workflow Render)
 
@@ -62,7 +58,7 @@ sudo certbot renew --dry-run
 
 Aktifkan timer pembaruan Certbot dan reload NGINX setelah sertifikat diperbarui. NGINX mengalihkan HTTP ke HTTPS, menimpa X-Forwarded-For dan menerapkan 90r/m per IP. Express hanya memercayai proxy loopback dan menghitung 90 permintaan dalam 60 detik untuk seluruh kelompok /threads. Kuota aplikasi tersimpan per proses dan direset saat restart. Jika beralih ke banyak proses, gunakan penyimpanan kuota bersama.
 
-Untuk VPS manual, kirim arsip git ke deploy/deploy.sh melalui SSH. Workflow CD proyek ini khusus Render.
+Untuk VPS manual, kirim arsip git ke deploy/deploy.sh melalui SSH. Workflow CD proyek ini khusus Railway.
 
 ## Sebelum submission
 

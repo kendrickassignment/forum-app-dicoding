@@ -44,10 +44,11 @@ jobs:
       - name: Test Docker startup, migrations and the NGINX proxy
         run: |
           set -euo pipefail
+          echo "$GITHUB_SHA" > deploy/revision
           docker build -t forum-ci .
           docker run -d --network host --name forum-ci \
             -e ACCESS_TOKEN_KEY -e REFRESH_TOKEN_KEY \
-            -e FORUM_DATABASE_URL="$DATABASE_URL" -e RENDER_GIT_COMMIT="$GITHUB_SHA" forum-ci
+            -e FORUM_DATABASE_URL="$DATABASE_URL" forum-ci
           trap 'docker logs forum-ci; docker rm -f forum-ci' EXIT
           base=http://127.0.0.1:10000
           curl -fsS --retry 15 --retry-delay 2 --retry-connrefused -D headers "$base/health" | jq -e '.status == "success"'
