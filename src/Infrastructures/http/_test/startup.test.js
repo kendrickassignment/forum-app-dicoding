@@ -8,6 +8,13 @@ it('serves health checks and rejects malformed JSON over HTTP', async () => {
   vi.stubEnv('ACCESS_TOKEN_AGE', '600');
   const { default: server } = await import('../../../app.js');
   try {
+    const local = request(server);
+    for (let i = 0; i < 90; i++) {
+      const path = i % 2 ? '/threads' : '/threads/t/comments';
+      await local.get(path).set('X-Forwarded-For', '192.0.2.1').expect(404);
+    }
+    await local.get('/threads/a').set('X-Forwarded-For', '192.0.2.1').expect(429);
+    await local.get('/threads').set('X-Forwarded-For', '192.0.2.2').expect(404);
     await request(server).get('/health').expect(200, { status: 'success' });
     await request(server).post('/users').type('json').send('{').expect(400);
   } finally {

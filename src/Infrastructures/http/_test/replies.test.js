@@ -41,7 +41,7 @@ describe('HTTP server - replies', () => {
   it('rejects missing parents and a reply under the wrong comment', async () => {
     const app = await createServer(container);
     const token = await getAccessToken(app);
-    const auth = { Authorization: 'Bearer ' + token };
+    const auth = { Authorization: `Bearer ${token}` };
     const path = '/threads/thread-123/comments/comment-other/replies';
     await request(app).post(path).set(auth).send({ content: 'reply' }).expect(404);
     await UsersTableTestHelper.addUser({ username: 'author' });
@@ -49,7 +49,7 @@ describe('HTTP server - replies', () => {
     await CommentsTableTestHelper.addComment({});
     await CommentsTableTestHelper.addComment({ id: 'comment-other' });
     await RepliesTableTestHelper.addReply({});
-    await request(app).delete(path + '/reply-123').set(auth).expect(404);
+    await request(app).delete(`${path}/reply-123`).set(auth).expect(404);
   });
 
   describe('when POST /threads/:threadId/comments/:commentId/replies', () => {

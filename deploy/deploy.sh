@@ -9,10 +9,10 @@ npm ci --include=dev
 ln -s "$root/.env" .env
 npm run migrate up
 npm prune --omit=dev
-previous=$(readlink "$root/current" || true)
+previous=$(readlink "$root/releases/current" || true)
 activate() {
   ln -s "$1" "$release.next" &&
-    mv -Tf "$release.next" "$root/current" &&
+    mv -Tf "$release.next" "$root/releases/current" &&
     sudo -n systemctl restart forum-api
 }
 if activate "$release" && curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 5 http://127.0.0.1:5000/health; then

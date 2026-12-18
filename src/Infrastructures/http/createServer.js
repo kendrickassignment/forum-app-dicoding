@@ -1,3 +1,4 @@
+import createThreadRateLimit from '../../Interfaces/http/api/_middleware/threadRateLimit.js';
 import express from 'express';
 import ClientError from '../../Commons/exceptions/ClientError.js';
 import DomainErrorTranslator from '../../Commons/exceptions/DomainErrorTranslator.js';
@@ -12,6 +13,8 @@ import createAuthMiddleware from '../../Interfaces/http/api/_middleware/authenti
 const createServer = async (container) => {
   const app = express();
 
+  app.set('trust proxy', 'loopback');
+  app.use('/threads', createThreadRateLimit());
   app.disable('x-powered-by');
   app.get('/health', (req, res) => res.json({ status: 'success' }));
   app.use(express.json());
