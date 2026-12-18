@@ -9,7 +9,7 @@ class LikesHandler {
   async putLikeHandler(req, res, next) {
     try {
       const { threadId, commentId } = req.params;
-      const { id: userId } = req.auth;
+      const { id: userId } = req.auth.credentials;
 
       const toggleLikeUseCase = this._container.getInstance(ToggleLikeUseCase.name);
       await toggleLikeUseCase.execute({ threadId, commentId, userId });

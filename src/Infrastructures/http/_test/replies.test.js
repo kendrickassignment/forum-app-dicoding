@@ -38,6 +38,20 @@ describe('HTTP server - replies', () => {
     return response.body.data.accessToken;
   };
 
+  it('rejects missing parents and a reply under the wrong comment', async () => {
+    const app = await createServer(container);
+    const token = await getAccessToken(app);
+    const auth = { Authorization: `Bearer ${token}` };
+    const path = '/threads/thread-123/comments/comment-other/replies';
+    await request(app).post(path).set(auth).send({ content: 'reply' }).expect(404);
+    await UsersTableTestHelper.addUser({ username: 'author' });
+    await ThreadsTableTestHelper.addThread({});
+    await CommentsTableTestHelper.addComment({});
+    await CommentsTableTestHelper.addComment({ id: 'comment-other' });
+    await RepliesTableTestHelper.addReply({});
+    await request(app).delete(`${path}/reply-123`).set(auth).expect(404);
+  });
+
   describe('when POST /threads/:threadId/comments/:commentId/replies', () => {
     it('should response 201 and persisted reply', async () => {
       const app = await createServer(container);

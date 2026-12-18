@@ -1,20 +1,14 @@
-/* istanbul ignore file */
 import dotenv from 'dotenv';
-import path from 'path';
 
-if (process.env.NODE_ENV === 'test') {
-  dotenv.config({ path: path.resolve(process.cwd(), '.test.env') });
-} else {
-  dotenv.config();
-}
+dotenv.config({ path: process.env.NODE_ENV === 'test' ? '.test.env' : '.env' });
 
 const config = {
   app: {
-    host: process.env.NODE_ENV !== 'production' ? 'localhost' : '0.0.0.0',
-    port: process.env.PORT,
-    debug: process.env.NODE_ENV === 'development' ? { request: ['error'] } : {},
+    host: process.env.HOST || '127.0.0.1',
+    port: Number(process.env.PORT || 5000),
   },
   database: {
+    connectionString: process.env.FORUM_DATABASE_URL,
     host: process.env.PGHOST,
     port: process.env.PGPORT,
     user: process.env.PGUSER,
@@ -24,7 +18,7 @@ const config = {
   auth: {
     accessTokenKey: process.env.ACCESS_TOKEN_KEY,
     refreshTokenKey: process.env.REFRESH_TOKEN_KEY,
-    accessTokenAge: process.env.ACCESS_TOKEN_AGE,
+    accessTokenAge: Number(process.env.ACCESS_TOKEN_AGE || 3600),
   },
 };
 

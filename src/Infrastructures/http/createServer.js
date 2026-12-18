@@ -1,3 +1,4 @@
+import createThreadRateLimit from '../../Interfaces/http/api/_middleware/threadRateLimit.js';
 import express from 'express';
 import ClientError from '../../Commons/exceptions/ClientError.js';
 import DomainErrorTranslator from '../../Commons/exceptions/DomainErrorTranslator.js';
@@ -12,7 +13,10 @@ import createAuthMiddleware from '../../Interfaces/http/api/_middleware/authenti
 const createServer = async (container) => {
   const app = express();
 
-  // Middleware for parsing JSON
+  app.set('trust proxy', 'loopback');
+  app.use('/threads', createThreadRateLimit());
+  app.disable('x-powered-by');
+  app.get('/health', (req, res) => res.json({ status: 'success' }));
   app.use(express.json());
 
   // Auth middleware factory
@@ -27,7 +31,10 @@ const createServer = async (container) => {
   app.use('/threads', likes(container, authMiddleware));
 
   // Global error handler
-  app.use((error, req, res, next) => {
+  app.use((error, req, res, _next) => {
+    if (error.type === 'entity.parse.failed') {
+      return res.status(400).json({ status: 'fail', message: 'JSON tidak valid' });
+    }
     const translatedError = DomainErrorTranslator.translate(error);
 
     if (translatedError instanceof ClientError) {

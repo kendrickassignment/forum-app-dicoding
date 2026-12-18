@@ -39,8 +39,8 @@ describe('DeleteReplyUseCase', () => {
 
     // Assert
     expect(mockThreadRepository.verifyThreadExists).toHaveBeenCalledWith(useCasePayload.threadId);
-    expect(mockCommentRepository.verifyCommentExists).toHaveBeenCalledWith(useCasePayload.commentId);
-    expect(mockReplyRepository.verifyReplyExists).toHaveBeenCalledWith(useCasePayload.replyId);
+    expect(mockCommentRepository.verifyCommentExists).toHaveBeenCalledWith(useCasePayload.commentId, useCasePayload.threadId);
+    expect(mockReplyRepository.verifyReplyExists).toHaveBeenCalledWith(useCasePayload.replyId, useCasePayload.commentId);
     expect(mockReplyRepository.verifyReplyOwner).toHaveBeenCalledWith(useCasePayload.replyId, useCasePayload.owner);
     expect(mockReplyRepository.deleteReply).toHaveBeenCalledWith(useCasePayload.replyId);
   });

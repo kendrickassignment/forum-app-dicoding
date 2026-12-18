@@ -1,5 +1,4 @@
 import AddUserUseCase from '../AddUserUseCase.js';
-import RegisterUser from '../../../Domains/users/entities/RegisterUser.js';
 import RegisteredUser from '../../../Domains/users/entities/RegisteredUser.js';
 import UserRepository from '../../../Domains/users/UserRepository.js';
 import PasswordHash from '../../security/PasswordHash.js';

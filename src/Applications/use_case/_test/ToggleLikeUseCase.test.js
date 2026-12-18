@@ -26,7 +26,7 @@ describe('ToggleLikeUseCase', () => {
     await toggleLikeUseCase.execute(useCasePayload);
 
     expect(mockThreadRepository.verifyThreadExists).toHaveBeenCalledWith('thread-123');
-    expect(mockCommentRepository.verifyCommentExists).toHaveBeenCalledWith('comment-123');
+    expect(mockCommentRepository.verifyCommentExists).toHaveBeenCalledWith('comment-123', 'thread-123');
     expect(mockLikeRepository.isLiked).toHaveBeenCalledWith('user-123', 'comment-123');
     expect(mockLikeRepository.addLike).toHaveBeenCalledWith('user-123', 'comment-123');
     expect(mockLikeRepository.removeLike).not.toHaveBeenCalled();

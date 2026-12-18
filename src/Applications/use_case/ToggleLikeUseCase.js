@@ -9,7 +9,7 @@ class ToggleLikeUseCase {
     const { threadId, commentId, userId } = useCasePayload;
 
     await this._threadRepository.verifyThreadExists(threadId);
-    await this._commentRepository.verifyCommentExists(commentId);
+    await this._commentRepository.verifyCommentExists(commentId, threadId);
 
     const isLiked = await this._likeRepository.isLiked(userId, commentId);
 

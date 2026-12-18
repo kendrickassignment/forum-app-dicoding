@@ -38,6 +38,36 @@ describe('HTTP server - comments', () => {
     return response.body.data.accessToken;
   };
 
+  it('counts independent likes and toggles them off', async () => {
+    const app = await createServer(container);
+    const first = await getAccessToken(app);
+    const second = await getAccessToken(app, 'second');
+    await UsersTableTestHelper.addUser({ username: 'author' });
+    await ThreadsTableTestHelper.addThread({});
+    await CommentsTableTestHelper.addComment({});
+    const path = '/threads/thread-123/comments/comment-123/likes';
+    await request(app).put(path).expect(401);
+    await request(app).put(path).set('Authorization', 'Bearer bad').expect(401);
+    for (const [token, count] of [[first, 1], [second, 2], [first, 1], [second, 0]]) {
+      await request(app).put(path).set('Authorization', `Bearer ${  token}`)
+        .expect(200, { status: 'success' });
+      const response = await request(app).get('/threads/thread-123').expect(200);
+      expect(response.body.data.thread.comments[0].likeCount).toBe(count);
+    }
+  });
+
+  it('rejects likes for a comment belonging to another thread', async () => {
+    const app = await createServer(container);
+    const token = await getAccessToken(app);
+    await UsersTableTestHelper.addUser({ username: 'author' });
+    await ThreadsTableTestHelper.addThread({});
+    await ThreadsTableTestHelper.addThread({ id: 'thread-other' });
+    await CommentsTableTestHelper.addComment({});
+
+    await request(app).put('/threads/thread-other/comments/comment-123/likes')
+      .set('Authorization', `Bearer ${  token}`).expect(404);
+  });
+
   describe('when POST /threads/:threadId/comments', () => {
     it('should response 201 and persisted comment', async () => {
       const app = await createServer(container);
