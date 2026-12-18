@@ -80,7 +80,7 @@ describe('CommentRepositoryPostgres', () => {
     it('should throw NotFoundError when comment not found', async () => {
       const commentRepositoryPostgres = new CommentRepositoryPostgres(pool, {});
 
-      await expect(commentRepositoryPostgres.verifyCommentExists('comment-xxx'))
+      await expect(commentRepositoryPostgres.verifyCommentExists('comment-xxx', 'thread-123'))
         .rejects.toThrow(NotFoundError);
     });
 
@@ -91,7 +91,7 @@ describe('CommentRepositoryPostgres', () => {
 
       const commentRepositoryPostgres = new CommentRepositoryPostgres(pool, {});
 
-      await expect(commentRepositoryPostgres.verifyCommentExists('comment-123'))
+      await expect(commentRepositoryPostgres.verifyCommentExists('comment-123', 'thread-123'))
         .resolves.not.toThrow(NotFoundError);
     });
   });

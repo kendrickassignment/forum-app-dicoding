@@ -1,0 +1,42 @@
+name: Continuous Deployment
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: forum-production
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      HOST: ${{ vars.DEPLOY_HOST }}
+      USERNAME: ${{ vars.DEPLOY_USER }}
+      DOMAIN: ${{ vars.FORUM_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deploy tested revision over SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${HOST:?}" "${USERNAME:?}" "${DOMAIN:?}" "${KEY:?}" "${KNOWN_HOSTS:?}"
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/forum
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          trap 'rm -f ~/.ssh/forum' EXIT
+          git archive "$GITHUB_SHA" | ssh -i ~/.ssh/forum -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$USERNAME@$HOST" \
+            "bash /srv/forum/deploy.sh $GITHUB_SHA"
+      - name: Check public HTTPS
+        run: curl -fsS --max-time 15 "https://$DOMAIN/health" | jq -e '.status == "success"'

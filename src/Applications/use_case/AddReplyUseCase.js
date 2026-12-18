@@ -9,7 +9,7 @@ class AddReplyUseCase {
 
   async execute(useCasePayload) {
     await this._threadRepository.verifyThreadExists(useCasePayload.threadId);
-    await this._commentRepository.verifyCommentExists(useCasePayload.commentId);
+    await this._commentRepository.verifyCommentExists(useCasePayload.commentId, useCasePayload.threadId);
     const newReply = new NewReply(useCasePayload);
     return this._replyRepository.addReply(newReply);
   }

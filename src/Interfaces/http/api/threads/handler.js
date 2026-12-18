@@ -9,41 +9,33 @@ class ThreadsHandler {
     this.getThreadByIdHandler = this.getThreadByIdHandler.bind(this);
   }
 
-  async postThreadHandler(req, res, next) {
-    try {
-      const addThreadUseCase = this._container.getInstance(AddThreadUseCase.name);
-      const { id: owner } = req.auth.credentials;
-      const addedThread = await addThreadUseCase.execute({
-        ...req.body,
-        owner,
-      });
+  async postThreadHandler(req, res) {
+    const addThreadUseCase = this._container.getInstance(AddThreadUseCase.name);
+    const { id: owner } = req.auth.credentials;
+    const addedThread = await addThreadUseCase.execute({
+      ...req.body,
+      owner,
+    });
 
-      return res.status(201).json({
-        status: 'success',
-        data: {
-          addedThread,
-        },
-      });
-    } catch (error) {
-      next(error);
-    }
+    return res.status(201).json({
+      status: 'success',
+      data: {
+        addedThread,
+      },
+    });
   }
 
-  async getThreadByIdHandler(req, res, next) {
-    try {
-      const getThreadDetailUseCase = this._container.getInstance(GetThreadDetailUseCase.name);
-      const { threadId } = req.params;
-      const thread = await getThreadDetailUseCase.execute(threadId);
+  async getThreadByIdHandler(req, res) {
+    const getThreadDetailUseCase = this._container.getInstance(GetThreadDetailUseCase.name);
+    const { threadId } = req.params;
+    const thread = await getThreadDetailUseCase.execute(threadId);
 
-      return res.status(200).json({
-        status: 'success',
-        data: {
-          thread,
-        },
-      });
-    } catch (error) {
-      next(error);
-    }
+    return res.status(200).json({
+      status: 'success',
+      data: {
+        thread,
+      },
+    });
   }
 }
 

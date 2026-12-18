@@ -1,4 +1,3 @@
-/* istanbul ignore file */
 
 import { createContainer } from 'instances-container';
 

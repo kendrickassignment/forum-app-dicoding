@@ -47,7 +47,7 @@ describe('AddReplyUseCase', () => {
       owner: useCasePayload.owner,
     }));
     expect(mockThreadRepository.verifyThreadExists).toHaveBeenCalledWith(useCasePayload.threadId);
-    expect(mockCommentRepository.verifyCommentExists).toHaveBeenCalledWith(useCasePayload.commentId);
+    expect(mockCommentRepository.verifyCommentExists).toHaveBeenCalledWith(useCasePayload.commentId, useCasePayload.threadId);
     expect(mockReplyRepository.addReply).toHaveBeenCalledWith(
       expect.objectContaining({
         content: useCasePayload.content,

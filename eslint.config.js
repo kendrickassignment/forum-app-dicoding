@@ -11,5 +11,14 @@ export default defineConfig([
     },
   },
   daStyle,
-  { files: ['**/*.{js,mjs,cjs}'], plugins: { js }, extends: ['js/recommended'], languageOptions: { globals: { ...vitest.environments.env.globals, ...globals.node } } },
+  { ignores: ['coverage/**'] },
+  { files: ['**/*.{js,mjs,cjs}'], plugins: { js }, extends: ['js/recommended'],
+    rules: {
+      camelcase: ['error', { properties: 'never' }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    }, languageOptions: { globals: { ...vitest.environments.env.globals, ...globals.node } } },
+  {
+    files: ['src/Domains/**/*Repository.js', 'src/Applications/security/*.js'],
+    rules: { 'no-unused-vars': ['error', { args: 'none' }] },
+  },
 ]);

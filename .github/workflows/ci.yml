@@ -40,3 +40,4 @@ jobs:
       - name: Unit, integration and functional tests
         run: npm run test:coverage
       - run: npm run lint
+      - run: bash -n deploy/deploy.sh
