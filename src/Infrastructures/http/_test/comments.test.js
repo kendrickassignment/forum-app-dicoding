@@ -38,6 +38,18 @@ describe('HTTP server - comments', () => {
     return response.body.data.accessToken;
   };
 
+  it('rejects likes for a comment belonging to another thread', async () => {
+    const app = await createServer(container);
+    const token = await getAccessToken(app);
+    await UsersTableTestHelper.addUser({ username: 'author' });
+    await ThreadsTableTestHelper.addThread({});
+    await ThreadsTableTestHelper.addThread({ id: 'thread-other' });
+    await CommentsTableTestHelper.addComment({});
+
+    await request(app).put('/threads/thread-other/comments/comment-123/likes')
+      .set('Authorization', 'Bearer ' + token).expect(404);
+  });
+
   describe('when POST /threads/:threadId/comments', () => {
     it('should response 201 and persisted comment', async () => {
       const app = await createServer(container);

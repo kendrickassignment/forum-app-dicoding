@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     globals: true,
-    setupFiles: ['dotenv/config'],
+    coverage: { include: ['src/**/*.js'], exclude: ['**/_test/**'], reporter: ['text', 'json-summary'] },
     fileParallelism: false,
   },
 });
