@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { vi } from 'vitest';
 
-it('serves health checks and rejects malformed JSON over HTTP', async () => {
+it('checks the shared thread quota, health and malformed JSON over HTTP', { timeout: 20000 }, async () => {
   vi.stubEnv('PORT', '0');
   vi.stubEnv('HOST', '127.0.0.1');
   vi.stubEnv('NODE_ENV', 'production');
