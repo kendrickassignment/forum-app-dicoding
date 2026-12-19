@@ -6,7 +6,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --include=dev --no-audit --no-fund
 COPY src/ src/
 COPY migrations/ migrations/
-COPY nginx.conf deploy/start.sh deploy/revision ./
+COPY nginx.conf deploy/start.sh deploy/wait-ready.mjs deploy/revision ./
 ENV NODE_ENV=production
 USER node
 EXPOSE 10000

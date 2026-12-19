@@ -46,11 +46,25 @@ jobs:
           set -euo pipefail
           echo "$GITHUB_SHA" > deploy/revision
           docker build -t forum-ci .
+          # Start the API first, like a cold start with a sleeping database.
           docker run -d --network host --name forum-ci \
             -e ACCESS_TOKEN_KEY -e REFRESH_TOKEN_KEY \
-            -e FORUM_DATABASE_URL="$DATABASE_URL" forum-ci
-          trap 'docker logs forum-ci; docker rm -f forum-ci' EXIT
+            -e FORUM_DATABASE_URL="postgres://forum:ci_only@127.0.0.1:55432/forum_test" forum-ci
+          trap 'docker logs forum-ci; docker rm -f forum-ci cold-db' EXIT
+          for attempt in {1..20}; do
+            if docker logs forum-ci 2>&1 | grep -q 'Waiting for postgres'; then break; fi
+            sleep 0.5
+          done
+          docker logs forum-ci 2>&1 | grep -q 'Waiting for postgres'
+          docker run -d --name cold-db -p 127.0.0.1:55432:5432 \
+            -e POSTGRES_USER=forum -e POSTGRES_PASSWORD=ci_only -e POSTGRES_DB=forum_test postgres:16
           base=http://127.0.0.1:10000
-          curl -fsS --retry 15 --retry-delay 2 --retry-connrefused -D headers "$base/health" | jq -e '.status == "success"'
+          for attempt in {1..240}; do
+            if curl -s -D headers "$base/health" -o health.json; then break; fi
+            sleep 0.1
+          done
+          grep -Eq '^HTTP/[0-9.]+ 200 ' headers
+          jq -e '.status == "success"' health.json
+          docker logs forum-ci 2>&1 | grep 'express ready'
           grep -iq "x-forum-revision: $GITHUB_SHA" headers
           curl -fsS -H 'Content-Type: application/json' -d '{"username":"containeruser","password":"test-only","fullname":"CI User"}' "$base/users" | jq -e '.status == "success"'

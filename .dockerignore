@@ -10,3 +10,4 @@ deploy/*
 !deploy/revision
 !nginx.conf
 !package*.json
+!deploy/wait-ready.mjs
