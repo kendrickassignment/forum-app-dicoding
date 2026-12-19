@@ -25,7 +25,11 @@ Push ke main menjalankan tes, lint dan verifikasi container di GitHub Actions. J
 
 API publik tersedia di https://forum-api-forum.up.railway.app. Pemeriksaan kesiapan tersedia di https://forum-api-forum.up.railway.app/health. Layanan gratis dapat tidur saat tidak digunakan dan berhenti saat kuota habis.
 
-## Alternatif VPS manual (tanpa workflow Render)
+## Batas akses
+
+NGINX membatasi /threads dan semua subpath-nya dalam satu zona per IP dengan rate=90r/m. Request berikutnya yang datang terlalu cepat mendapat HTTP 429. Beri jeda 1000 ms di Collection Runner saat menjalankan tes fungsional secara berurutan. CI menguji penolakan request yang berdekatan langsung melalui container NGINX.
+
+## Alternatif VPS manual
 
 Contoh berikut memakai satu VPS Linux dengan systemd, SSH port 22, PostgreSQL lokal, NGINX langsung menghadap internet dan satu proses Node. Sesuaikan path biner bila berbeda. Arahkan DNS domain ke IP VPS. Buka 80 dan 443, batasi SSH sesuai kebutuhan runner, dan jangan publikasikan 5000 atau 5432.
 

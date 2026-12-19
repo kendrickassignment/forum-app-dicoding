@@ -68,3 +68,20 @@ jobs:
           docker logs forum-ci 2>&1 | grep 'express ready'
           grep -iq "x-forum-revision: $GITHUB_SHA" headers
           curl -fsS -H 'Content-Type: application/json' -d '{"username":"containeruser","password":"test-only","fullname":"CI User"}' "$base/users" | jq -e '.status == "success"'
+
+          # Test the real proxy, including the shared quota across thread paths.
+          for config in nginx.conf deploy/nginx-vps.conf; do
+            grep -Eq '^ *limit_req_zone \$binary_remote_addr zone=forum_threads:10m rate=90r/m;$' "$config"
+            grep -Eq '^ *limit_req zone=forum_threads;$' "$config"
+          done
+          status() {
+            curl -sS -o /dev/null -w '%{http_code}' -X "$1" "$base$2"
+          }
+          # An allowed anonymous POST reaches Express, which returns 401.
+          test "$(status POST /threads)" = 401
+          test "$(status PUT /threads/t/comments/c/likes)" = 429
+          test "$(status GET /health)" = 200
+          sleep 1
+          test "$(status POST /threads/t/comments)" = 401
+          test "$(status GET /threads/t)" = 429
+          echo "NGINX verified: 401, 429, 200, 401, 429"
