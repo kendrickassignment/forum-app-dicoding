@@ -1,3 +1,4 @@
+import apiSpec from '../../openapi.json' with { type: 'json' };
 import createThreadRateLimit from '../../Interfaces/http/api/_middleware/threadRateLimit.js';
 import express from 'express';
 import ClientError from '../../Commons/exceptions/ClientError.js';
@@ -16,6 +17,7 @@ const createServer = async (container) => {
   app.set('trust proxy', 'loopback');
   app.use('/threads', createThreadRateLimit());
   app.disable('x-powered-by');
+  app.get('/openapi.json', (req, res) => res.json(apiSpec));
   app.get('/health', (req, res) => res.json({ status: 'success' }));
   app.use(express.json());
 
