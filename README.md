@@ -1,73 +1,69 @@
 # Forum API
 
-Express 5, Node.js 22, PostgreSQL, Vitest dan Supertest. API mendukung registrasi, autentikasi JWT, thread, komentar, balasan dan like. PUT /threads/:threadId/comments/:commentId/likes memakai Bearer token dan membalik status like pengguna. GET /threads/:threadId mengembalikan likeCount numerik pada setiap komentar.
+[![CI](https://github.com/kendrickassignment/forum-app-dicoding/actions/workflows/ci.yml/badge.svg?event=pull_request)](https://github.com/kendrickassignment/forum-app-dicoding/actions/workflows/ci.yml)
+[![Deployment](https://github.com/kendrickassignment/forum-app-dicoding/actions/workflows/cd.yml/badge.svg)](https://github.com/kendrickassignment/forum-app-dicoding/actions/workflows/cd.yml)
 
-## Menjalankan API
+A discussion backend built with **Node.js 22, Express 5 and PostgreSQL**. Members start threads, comment, reply and toggle likes. Deleting a comment preserves its place in the discussion. The API checks both authorship and parent IDs before accepting changes.
 
-1. Pasang Node.js 22 dan PostgreSQL. Buat role lokal dan dua database terpisah milik role itu, misalnya forum dan forum_test.
-2. Jalankan `npm ci`. Salin .env.example menjadi .env. Sesuaikan semua PG*, DATABASE_URL dan dua kunci yang berbeda, masing-masing dari `openssl rand -hex 32`. Encode karakter khusus password pada URL. Jangan gunakan nilai contoh untuk deployment.
-3. Jalankan `npm run migrate up`, lalu `npm start`. Cek `curl http://127.0.0.1:5000/health`.
-4. Untuk tes, buat .test.env berisi PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE=forum_test, DATABASE_URL yang menunjuk forum_test dan dua kunci khusus tes. Biarkan HOST, PORT dan ACCESS_TOKEN_AGE kosong agar memakai default. Gunakan shell tanpa variabel database produksi. Tes membersihkan tabel dan membutuhkan nama database berakhiran _test.
+[Live health check](https://forum-api-forum.up.railway.app/health) · [OpenAPI 3.0](https://forum-api-forum.up.railway.app/openapi.json) · [Source contract](src/openapi.json) · [Deployment workflow](.github/workflows/cd.yml)
 
-```sh
+## Run locally
+
+With Docker Compose and OpenSSL, run these commands in Bash from the repository root. The keys are disposable and local to this shell.
+
+```bash
+export ACCESS_TOKEN_KEY=$(openssl rand -hex 32)
+export REFRESH_TOKEN_KEY=$(openssl rand -hex 32)
+docker compose up --build -d
+curl --retry 15 --retry-connrefused --retry-delay 2 -fsS http://127.0.0.1:10000/health
+```
+
+Browse the read-only reference at [Swagger UI](http://127.0.0.1:8080). For interactive calls, import [the JSON contract](src/openapi.json) into Postman and select the local server. The database is only reachable inside Compose. Migrations run on startup. Stop with `docker compose down` to retain the database volume.
+
+## Try a discussion
+
+This local example uses Bash, curl and jq. Registration returns a user ID. Login issues two tokens. Only the access token goes in the Authorization header.
+
+```bash
+api=http://127.0.0.1:10000
+user="reader_$(date +%s)"
+body=$(jq -n --arg u "$user" '{username:$u, password:"local-demo-only", fullname:"Demo Reader"}')
+curl -fsS "$api/users" --json "$body"
+token=$(curl -fsS "$api/authentications" --json "$(echo "$body" | jq 'del(.fullname)')" | jq -er .data.accessToken)
+id=$(curl -fsS "$api/threads" -H "Authorization: Bearer $token" \
+  --json '{"title":"Design review","body":"How should we handle retries?"}' | jq -er .data.addedThread.id)
+sleep 1
+curl -fsS "$api/threads/$id" | jq .data.thread
+```
+
+**Client behavior.** All thread paths share a strict NGINX limit of 90 requests/minute per IP. Leave one second between calls when testing. A 429 means the request came too soon. The like endpoint is a toggle. After an ambiguous timeout, avoid automatically retrying the PUT because a second successful call reverses the first.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Client -->|HTTPS| Edge[Railway TLS]
+  Edge --> NGINX --> Express --> UseCases[Application use cases]
+  UseCases --> Domain[Domain entities and repository contracts]
+  UseCases --> Repositories[PostgreSQL adapters] --> DB[(PostgreSQL)]
+```
+
+- [HTTP handlers](src/Interfaces/http/api) extract the authenticated identity and route parameters. [Use cases](src/Applications/use_case) coordinate validation and persistence.
+- [Repository adapters](src/Infrastructures/repository) use parameterized SQL. A unique constraint prevents duplicate user/comment likes.
+- [Startup](deploy/start.sh) checks PostgreSQL before migrations and waits for Express before exposing NGINX. This prevents the proxy from forwarding requests to a closed port during cold starts.
+
+## Verification and deployment
+
+Use Node 22, PostgreSQL and `npm ci` for native development. Copy [.env.example](.env.example) to .env for local use. Configure the database connection and two distinct signing keys. Create a separate .test.env with **both PGDATABASE and DATABASE_URL pointing to a disposable database ending in _test**. The tests clear data. Remove production database variables from your shell first.
+
+```bash
 npm run migrate:test -- up
 npm run test:coverage
 npm run lint
 ```
 
-CI berjalan pada pull request ke main, dengan PostgreSQL 16 sementara. Semua file aplikasi di src termasuk startup diuji. Ambang statement, branch, function dan line adalah 100%. Pengujian HTTP mencakup thread, komentar, balasan, like dua pengguna, relasi yang salah dan batas per IP.
+[Pull requests](.github/workflows/ci.yml) run unit, repository and HTTP tests with PostgreSQL. Coverage thresholds are 100% for statements, branches, functions and lines in src. CI also tests delayed database startup and rate limiting through a real NGINX container.
 
-## Deployment Railway Free
+On a push to main, GitHub Actions repeats verification and fast-forwards production. Railway deploys that branch. The workflow checks the public health response and matches X-Forum-Revision to the tested commit.
 
-Railway menjalankan Dockerfile dan menangani HTTPS publik. NGINX menerima trafik di PORT, lalu meneruskannya ke Express di 127.0.0.1:5000. Service forum-api memerlukan FORUM_DATABASE_URL yang mengacu ke DATABASE_URL PostgreSQL, ACCESS_TOKEN_KEY dan REFRESH_TOKEN_KEY yang dihasilkan secara independen. Gunakan PORT=10000 untuk target domain. Skrip deploy/start.sh menunggu PostgreSQL menjawab SELECT 1 sebelum migrasi, kemudian menunggu Express menjawab /health sebelum membuka port NGINX.
-
-Push ke main menjalankan tes, lint dan verifikasi container di GitHub Actions. Jika seluruh pemeriksaan lulus, job deploy memperbarui branch production secara fast-forward menggunakan GITHUB_TOKEN. Railway memantau branch production melalui integrasi GitHub di service forum-api, environment forum. Jangan push ke production secara manual. GitHub Actions memeriksa /health melalui HTTPS dan mencocokkan X-Forum-Revision dengan SHA yang diuji. Atur variable repository FORUM_URL ke URL Railway tanpa garis miring akhir. Batasi environment GitHub production ke main.
-
-API publik tersedia di https://forum-api-forum.up.railway.app. Pemeriksaan kesiapan tersedia di https://forum-api-forum.up.railway.app/health. Layanan gratis dapat tidur saat tidak digunakan dan berhenti saat kuota habis.
-
-## Batas akses
-
-NGINX membatasi /threads dan semua subpath-nya dalam satu zona per IP dengan rate=90r/m. Request berikutnya yang datang terlalu cepat mendapat HTTP 429. Beri jeda 1000 ms di Collection Runner saat menjalankan tes fungsional secara berurutan. CI menguji penolakan request yang berdekatan langsung melalui container NGINX.
-
-## Alternatif VPS manual
-
-Contoh berikut memakai satu VPS Linux dengan systemd, SSH port 22, PostgreSQL lokal, NGINX langsung menghadap internet dan satu proses Node. Sesuaikan path biner bila berbeda. Arahkan DNS domain ke IP VPS. Buka 80 dan 443, batasi SSH sesuai kebutuhan runner, dan jangan publikasikan 5000 atau 5432.
-
-1. Pasang Node 22 beserta npm, PostgreSQL, curl, sudo, NGINX dan Certbot. Pastikan /usr/bin/node adalah Node 22. Buat pengguna Linux forum tanpa akses sudo umum. Pasang public key khusus deployment pada authorized_keys pengguna ini. Buat role PostgreSQL beserta database forum. Siapkan /srv/forum milik root, /srv/forum/releases milik forum dan /srv/forum/.env dengan akses baca hanya untuk root dan grup forum (0640). Gunakan HOST=127.0.0.1 dan PORT=5000. Jangan beri pengguna lain keanggotaan grup forum.
-2. Dari checkout branch ini, jalankan sebagai administrator server.
-
-```sh
-sudo install -d -o root -g root -m 755 /srv/forum
-sudo install -d -o forum -g forum -m 750 /srv/forum/releases
-sudo install -m 755 deploy/deploy.sh /srv/forum/deploy.sh
-sudo install -m 644 deploy/forum-api.service /etc/systemd/system/forum-api.service
-sudo systemctl daemon-reload
-sudo systemctl enable forum-api
-```
-
-Batasi sudo melalui visudo hanya pada perintah restart.
-
-```sh
-sudo visudo -f /etc/sudoers.d/forum-api
-# forum ALL=(root) NOPASSWD: /usr/bin/systemctl restart forum-api
-```
-
-3. Dengan virtual host HTTP awal yang melayani /var/www/html, terbitkan sertifikat. Gunakan domain aktual tanpa skema. deploy/nginx-vps.conf adalah potongan konfigurasi di dalam konteks http.
-
-```sh
-DOMAIN=api.example.com
-sudo certbot certonly --webroot -w /var/www/html -d "$DOMAIN"
-sed "s/FORUM_DOMAIN/$DOMAIN/g" deploy/nginx-vps.conf | sudo tee /etc/nginx/conf.d/forum.conf >/dev/null
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot renew --dry-run
-```
-
-Aktifkan timer pembaruan Certbot dan reload NGINX setelah sertifikat diperbarui. NGINX mengalihkan HTTP ke HTTPS, menimpa X-Forwarded-For dan menerapkan 90r/m per IP. Express hanya memercayai proxy loopback dan menghitung 90 permintaan dalam 60 detik untuk seluruh kelompok /threads. Kuota aplikasi tersimpan per proses dan direset saat restart. Jika beralih ke banyak proses, gunakan penyimpanan kuota bersama.
-
-Untuk VPS manual, kirim arsip git ke deploy/deploy.sh melalui SSH. Workflow CD proyek ini khusus Railway.
-
-## Sebelum submission
-
-- Periksa Actions untuk run CI gagal dan berhasil serta CD berhasil. Verifikasi `curl -fsS https://DOMAIN/health`.
-- Jalankan koleksi resmi Forum API V2 secara berurutan pada database submission bersih, termasuk folder opsional. Gunakan protocol=https, host=domain aktual, port=443. Hindari akun uji lama yang berbenturan dengan data reviewer. Jangan hapus data pengguna aktif.
-- Buat arsip dari commit main yang telah dideploy dengan `git archive --format=zip --output=../forum-api.zip HEAD`. Pastikan .env, .test.env, node_modules dan private key tidak ikut. Lampirkan URL repo publik dan URL dasar HTTPS di student notes.
+**Demo limits.** The free service can sleep or exhaust its allowance. The Express rolling limit is in memory per process. Multiple replicas would need shared rate-limit state. This portfolio project originated in the Dicoding Back-End Developer Expert course.
